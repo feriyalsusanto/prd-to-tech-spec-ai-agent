@@ -5,11 +5,12 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=__APP_DIR__
-EnvironmentFile=__APP_DIR__/.env
+EnvironmentFile=-__APP_DIR__/.env
+Environment=PATH=__BUN_BIN_DIR__:/usr/local/bin:/usr/bin:/bin
 Environment=HOST=127.0.0.1
 Environment=PORT=__PORT__
 Environment=ORIGIN=__ORIGIN__
-ExecStart=__BUN_BIN__ run start
+ExecStart=__BUN_BIN__ __APP_DIR__/build/index.js
 Restart=always
 RestartSec=5
 

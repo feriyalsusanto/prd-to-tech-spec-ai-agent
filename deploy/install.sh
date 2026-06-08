@@ -30,12 +30,15 @@ done
 render_template() {
   local template="$1"
   local output="$2"
+  local bun_bin_dir
+  bun_bin_dir="$(dirname "${BUN_BIN}")"
   sed \
     -e "s|__APP_DIR__|${APP_DIR}|g" \
     -e "s|__DOMAIN__|${DOMAIN}|g" \
     -e "s|__PORT__|${PORT}|g" \
     -e "s|__ORIGIN__|${ORIGIN}|g" \
     -e "s|__BUN_BIN__|${BUN_BIN}|g" \
+    -e "s|__BUN_BIN_DIR__|${bun_bin_dir}|g" \
     "${template}" > "${output}"
 }
 
@@ -64,6 +67,17 @@ fi
 echo "Installing dependencies and building..."
 bun install
 bun run build
+
+if [ ! -x "${BUN_BIN}" ]; then
+  echo "Bun not found or not executable: ${BUN_BIN}" >&2
+  exit 1
+fi
+
+if [ ! -f "${APP_DIR}/build/index.js" ]; then
+  echo "Build output missing: ${APP_DIR}/build/index.js" >&2
+  echo "Run: cd ${APP_DIR} && bun run build" >&2
+  exit 1
+fi
 
 echo "Installing user systemd service (no sudo)..."
 mkdir -p "${USER_UNIT_DIR}"
