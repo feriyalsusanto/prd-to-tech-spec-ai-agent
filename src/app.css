@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+
+@theme {
+	--font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+		'Segoe UI Symbol', 'Noto Color Emoji';
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+		'Courier New', monospace;
+}
+
+html,
+body {
+	height: 100%;
+}
+
+body {
+	@apply bg-zinc-950 text-zinc-100 antialiased;
+}
+
+.markdown-preview h1 {
+	@apply mb-4 text-2xl font-semibold text-zinc-100;
+}
+
+.markdown-preview h2 {
+	@apply mb-3 mt-6 text-xl font-semibold text-zinc-100;
+}
+
+.markdown-preview h3 {
+	@apply mb-2 mt-4 text-lg font-medium text-zinc-200;
+}
+
+.markdown-preview p {
+	@apply mb-3 leading-relaxed text-zinc-300;
+}
+
+.markdown-preview ul,
+.markdown-preview ol {
+	@apply mb-3 ml-6 list-outside text-zinc-300;
+}
+
+.markdown-preview ul {
+	@apply list-disc;
+}
+
+.markdown-preview ol {
+	@apply list-decimal;
+}
+
+.markdown-preview li {
+	@apply mb-1;
+}
+
+.markdown-preview blockquote {
+	@apply my-3 border-l-4 border-amber-500/60 pl-4 text-sm text-amber-200/90;
+}
+
+.markdown-preview pre {
+	@apply mb-3 overflow-x-auto rounded-lg bg-zinc-900 p-4 text-sm text-zinc-200;
+}
+
+.markdown-preview code {
+	@apply rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-sm text-emerald-300;
+}
+
+.markdown-preview pre code {
+	@apply bg-transparent p-0 text-zinc-200;
+}
+
+.markdown-preview table {
+	@apply mb-3 w-full border-collapse text-sm;
+}
+
+.markdown-preview th,
+.markdown-preview td {
+	@apply border border-zinc-700 px-3 py-2 text-left;
+}
+
+.markdown-preview th {
+	@apply bg-zinc-900 font-medium;
+}
+
+@keyframes blink {
+	0%,
+	49% {
+		opacity: 1;
+	}
+	50%,
+	100% {
+		opacity: 0;
+	}
+}
+
+.streaming-cursor::after {
+	content: '▋';
+	animation: blink 1s step-end infinite;
+	@apply ml-0.5 text-emerald-400;
+}

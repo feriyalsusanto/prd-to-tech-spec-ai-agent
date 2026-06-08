@@ -1,0 +1,14 @@
+node_modules
+.svelte-kit
+build
+.env
+.env.*
+!.env.example
+deploy/deploy.env
+*.pem
+*.key
+id_rsa*
+.DS_Store
+.cursor/
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*

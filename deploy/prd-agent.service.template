@@ -1,0 +1,19 @@
+[Unit]
+Description=PRD to Tech Spec Agent
+After=network.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=__APP_DIR__/.env
+Environment=HOST=127.0.0.1
+Environment=PORT=__PORT__
+Environment=ORIGIN=__ORIGIN__
+ExecStart=__BUN_BIN__ run start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
