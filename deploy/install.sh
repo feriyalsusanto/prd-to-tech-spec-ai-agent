@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Installs and runs the app without sudo (user-level systemd).
+
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="${ROOT_DIR}/deploy/deploy.env"
+# shellcheck source=lib.sh
+source "${ROOT_DIR}/deploy/lib.sh"
+USER_UNIT_DIR="${HOME}/.config/systemd/user"
+UNIT_NAME="prd-agent.service"
 
 if [ ! -f "${ENV_FILE}" ]; then
   echo "Missing ${ENV_FILE}"
@@ -13,7 +19,7 @@ fi
 # shellcheck disable=SC1090
 source "${ENV_FILE}"
 
-required_vars=(APP_DIR APP_USER DOMAIN PORT ORIGIN BUN_BIN)
+required_vars=(APP_DIR DOMAIN PORT ORIGIN BUN_BIN)
 for var in "${required_vars[@]}"; do
   if [ -z "${!var:-}" ]; then
     echo "Missing required variable: ${var} in deploy/deploy.env"
@@ -26,7 +32,6 @@ render_template() {
   local output="$2"
   sed \
     -e "s|__APP_DIR__|${APP_DIR}|g" \
-    -e "s|__APP_USER__|${APP_USER}|g" \
     -e "s|__DOMAIN__|${DOMAIN}|g" \
     -e "s|__PORT__|${PORT}|g" \
     -e "s|__ORIGIN__|${ORIGIN}|g" \
@@ -34,13 +39,21 @@ render_template() {
     "${template}" > "${output}"
 }
 
-echo "Installing Bun if needed..."
-if [ ! -x "${BUN_BIN}" ]; then
-  curl -fsSL https://bun.sh/install | bash
-fi
+install_bun_if_needed() {
+  if [ -x "${BUN_BIN}" ]; then
+    echo "Bun found at ${BUN_BIN}"
+    return 0
+  fi
+
+  echo "Installing Bun..."
+  bash "${ROOT_DIR}/deploy/install-bun.sh"
+}
+
+install_bun_if_needed
 
 export PATH="$(dirname "${BUN_BIN}"):${PATH}"
 
+resolve_app_dir "${ROOT_DIR}"
 cd "${APP_DIR}"
 
 if [ ! -f .env ]; then
@@ -52,34 +65,29 @@ echo "Installing dependencies and building..."
 bun install
 bun run build
 
-echo "Installing systemd service..."
-render_template "${ROOT_DIR}/deploy/prd-agent.service.template" /tmp/prd-agent.service
-sudo cp /tmp/prd-agent.service /etc/systemd/system/prd-agent.service
-rm /tmp/prd-agent.service
-sudo systemctl daemon-reload
-sudo systemctl enable prd-agent
-sudo systemctl restart prd-agent
-sudo systemctl status prd-agent --no-pager
+echo "Installing user systemd service (no sudo)..."
+mkdir -p "${USER_UNIT_DIR}"
+render_template "${ROOT_DIR}/deploy/prd-agent.service.template" "${USER_UNIT_DIR}/${UNIT_NAME}"
 
-echo "Checking app on 127.0.0.1:${PORT}..."
-curl -sf -o /dev/null -w "HTTP %{http_code}\n" "http://127.0.0.1:${PORT}" || true
+systemctl --user daemon-reload
+systemctl --user enable "${UNIT_NAME}"
+systemctl --user restart "${UNIT_NAME}"
+systemctl --user status "${UNIT_NAME}" --no-pager
 
-if command -v nginx >/dev/null 2>&1; then
-  echo "Installing nginx site..."
-  render_template "${ROOT_DIR}/deploy/nginx.conf.template" "/tmp/${DOMAIN}.nginx"
-  sudo cp "/tmp/${DOMAIN}.nginx" "/etc/nginx/sites-available/${DOMAIN}"
-  rm "/tmp/${DOMAIN}.nginx"
-  sudo ln -sf "/etc/nginx/sites-available/${DOMAIN}" "/etc/nginx/sites-enabled/${DOMAIN}"
-
-  if [ ! -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]; then
-    echo "Requesting SSL certificate..."
-    sudo certbot --nginx -d "${DOMAIN}" || echo "Run manually: sudo certbot --nginx -d ${DOMAIN}"
-  fi
-
-  sudo nginx -t
-  sudo systemctl reload nginx
+if loginctl enable-linger "${USER}" 2>/dev/null; then
+  echo "Enabled linger so the app keeps running after logout."
 else
-  echo "nginx not found. Point your reverse proxy to http://127.0.0.1:${PORT}"
+  echo "Note: loginctl enable-linger may require admin. App stops when you log out unless linger is enabled."
 fi
 
-echo "Install complete."
+echo "Checking app on 127.0.0.1:${PORT}..."
+sleep 1
+curl -sf -o /dev/null -w "HTTP %{http_code}\n" "http://127.0.0.1:${PORT}" || true
+
+echo ""
+echo "App install complete (no sudo used)."
+echo "If HTTPS is not working yet, ask your server admin to run:"
+echo "  sudo bash ${ROOT_DIR}/deploy/install-nginx.sh"
+echo ""
+echo "Or give them the generated config:"
+echo "  sed ... deploy/nginx.conf.template  # see deploy/install-nginx.sh"

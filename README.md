@@ -67,17 +67,16 @@ git remote add origin git@github.com:YOUR_USER/prd-to-tech-spec-agent.git
 git push -u origin main
 ```
 
-### 2. First-time setup on the server
+### 2. First-time setup on the server (no sudo)
+
+Clone into your home directory — **`feriyal` does not need sudo** for the app itself:
 
 ```bash
-sudo mkdir -p /opt/prd-agent
-sudo chown $USER:$USER /opt/prd-agent
-
-git clone git@github.com:YOUR_USER/prd-to-tech-spec-agent.git /opt/prd-agent
-cd /opt/prd-agent
+git clone git@github.com:YOUR_USER/prd-to-tech-spec-agent.git ~/prd-agent
+cd ~/prd-agent
 
 cp deploy/deploy.env.example deploy/deploy.env
-nano deploy/deploy.env    # APP_USER, DOMAIN, PORT, ORIGIN, BUN_BIN
+nano deploy/deploy.env    # APP_DIR, DOMAIN, PORT, ORIGIN, BUN_BIN
 
 cp .env.example .env
 nano .env                 # LLM_API_KEY only on the server
@@ -86,16 +85,28 @@ chmod +x deploy/install.sh deploy/update.sh
 bash deploy/install.sh
 ```
 
+This uses **user-level systemd** (`systemctl --user`) — no sudo required.
+
 Example `deploy/deploy.env` (server-only, not committed):
 
 ```env
-APP_DIR=/opt/prd-agent
-APP_USER=feriyal
+APP_DIR=/home/feriyal/prd-agent
 DOMAIN=feriyal.foruai.io
 PORT=9007
 ORIGIN=https://feriyal.foruai.io
 BUN_BIN=/home/feriyal/.bun/bin/bun
 ```
+
+### 2b. HTTPS / nginx (admin with sudo, one time)
+
+nginx and SSL require root. Ask whoever manages the VM to run:
+
+```bash
+cd /home/feriyal/prd-agent
+sudo bash deploy/install-nginx.sh
+```
+
+That proxies `https://feriyal.foruai.io` → `http://127.0.0.1:9007`.
 
 ### 3. Update after each push
 
@@ -108,7 +119,7 @@ git push
 On the server:
 
 ```bash
-cd /opt/prd-agent
+cd ~/prd-agent
 bash deploy/update.sh
 ```
 
@@ -117,7 +128,8 @@ bash deploy/update.sh
 | File | Purpose |
 |------|---------|
 | [deploy/deploy.env.example](deploy/deploy.env.example) | Template for server config (copy to `deploy/deploy.env`) |
-| [deploy/install.sh](deploy/install.sh) | First-time install: build, systemd, nginx |
+| [deploy/install.sh](deploy/install.sh) | App install — **no sudo** (user systemd) |
+| [deploy/install-nginx.sh](deploy/install-nginx.sh) | nginx + SSL — **requires sudo/admin** |
 | [deploy/update.sh](deploy/update.sh) | `git pull` + rebuild + restart |
 | [deploy/prd-agent.service.template](deploy/prd-agent.service.template) | systemd unit template |
 | [deploy/nginx.conf.template](deploy/nginx.conf.template) | nginx reverse proxy template |
