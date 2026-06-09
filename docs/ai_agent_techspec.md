@@ -38,7 +38,7 @@ This tool bridges that gap by automating the PRD → tech spec conversion, produ
 
 - This tool does not generate code directly
 - This tool does not replace the PRD — the PRD remains the source of truth
-- This tool does not manage project state or tasks (no Jira/Linear integration in v1)
+- This tool does not push generated specs back to Jira/Linear or manage task workflows (read-only JIRA import is supported)
 - This tool does not validate the PRD for completeness or business logic
 
 ---

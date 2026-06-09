@@ -1,8 +1,17 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import PrdInput from '$lib/components/PrdInput.svelte';
 	import OutputPanel from '$lib/components/OutputPanel.svelte';
+	import {
+		buildHistoryTitle,
+		consumeReopenEntryId,
+		getHistoryEntry,
+		saveHistoryEntry
+	} from '$lib/history';
 	import type { StreamEvent } from '$lib/types';
 
+	let prdText = $state('');
+	let stackContext = $state('');
 	let rawText = $state('');
 	let streaming = $state(false);
 	let error = $state<string | null>(null);
@@ -10,10 +19,32 @@
 	let hasStarted = $state(false);
 	let abortController: AbortController | null = null;
 
+	onMount(() => {
+		const reopenId = consumeReopenEntryId();
+		if (!reopenId) return;
+
+		const entry = getHistoryEntry(reopenId);
+		if (!entry) return;
+
+		prdText = entry.prdText;
+		stackContext = entry.stackContext ?? '';
+		rawText = entry.rawOutput;
+		hasStarted = true;
+		error = null;
+		cancelled = false;
+	});
+
 	async function handleGenerate(
-		event: CustomEvent<{ prdText: string; stackContext?: string }>
+		event: CustomEvent<{
+			prdText: string;
+			stackContext?: string;
+			jiraKey?: string;
+			jiraSummary?: string;
+			source?: 'attachment' | 'description' | 'manual';
+		}>
 	) {
-		const { prdText, stackContext } = event.detail;
+		const { prdText: inputPrd, stackContext: inputStack, jiraKey, jiraSummary, source } =
+			event.detail;
 
 		abortController?.abort();
 		abortController = new AbortController();
@@ -28,7 +59,7 @@
 			const res = await fetch('/api/generate', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ prdText, stackContext }),
+				body: JSON.stringify({ prdText: inputPrd, stackContext: inputStack }),
 				signal: abortController.signal
 			});
 
@@ -71,6 +102,21 @@
 					}
 				}
 			}
+
+			if (rawText.trim().length > 0) {
+				saveHistoryEntry({
+					title: buildHistoryTitle(
+						inputPrd,
+						jiraKey && jiraSummary ? { key: jiraKey, summary: jiraSummary } : undefined
+					),
+					prdText: inputPrd,
+					stackContext: inputStack,
+					rawOutput: rawText,
+					jiraKey,
+					jiraSummary,
+					source
+				});
+			}
 		} catch (err) {
 			if (abortController?.signal.aborted) {
 				cancelled = true;
@@ -88,9 +134,9 @@
 	}
 </script>
 
-<main class="mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-8 sm:px-6 lg:px-8">
+<div class="mx-auto flex min-h-full max-w-7xl flex-col px-4 py-8 sm:px-6 lg:px-8">
 	<header class="mb-8">
-		<h1 class="text-2xl font-semibold tracking-tight text-zinc-100">PRD → Tech Spec Agent</h1>
+		<h2 class="text-2xl font-semibold tracking-tight text-zinc-100">Convert</h2>
 		<p class="mt-2 max-w-2xl text-sm text-zinc-400">
 			Paste or upload a Product Requirements Document and get structured markdown tech specs ready
 			for Cursor, Claude Code, and other AI coding tools.
@@ -99,11 +145,11 @@
 
 	<div class="grid flex-1 gap-6 lg:grid-cols-2 lg:gap-8">
 		<section class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-5">
-			<PrdInput {streaming} on:generate={handleGenerate} on:abort={handleAbort} />
+			<PrdInput bind:prdText bind:stackContext {streaming} on:generate={handleGenerate} on:abort={handleAbort} />
 		</section>
 
 		<section class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-5">
 			<OutputPanel {rawText} {streaming} {error} {cancelled} {hasStarted} />
 		</section>
 	</div>
-</main>
+</div>

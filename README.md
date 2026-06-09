@@ -31,6 +31,18 @@ LLM_API_KEY=your_api_key_here
 LLM_MODEL=claude-sonnet-4-5
 ```
 
+4. Optionally configure JIRA to sync tasks as PRD input:
+
+```env
+JIRA_BASE_URL=https://your-company.atlassian.net
+JIRA_EMAIL=you@company.com
+JIRA_API_TOKEN=your_atlassian_api_token
+JIRA_JQL=project = PROJ AND status != Done ORDER BY updated DESC
+JIRA_MAX_RESULTS=50
+```
+
+Create an API token at [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens). If JIRA vars are omitted, the JIRA panel is hidden and paste/upload still works.
+
 ## Development
 
 ```bash
@@ -134,13 +146,35 @@ bash deploy/update.sh
 | [deploy/prd-agent.service.template](deploy/prd-agent.service.template) | systemd unit template |
 | [deploy/nginx.conf.template](deploy/nginx.conf.template) | nginx reverse proxy template |
 
+## Dashboard
+
+The app uses a sidebar with two views:
+
+| View | Route | Description |
+|------|-------|-------------|
+| **Convert** | `/` | Paste/upload PRD or sync from JIRA, then generate tech specs |
+| **History** | `/history` | Browse past successful conversions saved in this browser |
+
+History is stored in **browser localStorage** (up to 50 entries). It does not sync across devices or browsers. Successful generations are saved automatically; failed or cancelled runs are not saved.
+
+From History you can view past output, copy/download files, delete entries, or **Open in Convert** to restore the original PRD and output.
+
 ## Usage
+
+### Manual input
 
 1. Paste a PRD or upload a `.md`, `.txt`, or `.pdf` file
 2. Optionally add stack context (e.g. `Next.js + Prisma + PostgreSQL`)
 3. Click **Generate tech spec**
 4. Review streaming output in tabbed markdown files
 5. Copy all or download as `tech-spec.zip` (files under `docs/`)
+
+### JIRA sync
+
+1. Click **Sync from JIRA** to load issues matching `JIRA_JQL`
+2. Select a task — content loads from the newest supported attachment (`.pdf`, `.md`, `.txt`) or falls back to the issue description
+3. Review the loaded PRD in the textarea
+4. Click **Generate tech spec** as usual
 
 ## Generated output
 
@@ -162,11 +196,14 @@ Drop the downloaded zip into your project's `/docs` folder and reference with `@
 |-------|--------|-------------|
 | `/api/generate` | POST | SSE stream — body: `{ prdText, stackContext? }` |
 | `/api/parse-pdf` | POST | PDF text extraction — multipart `file` field |
+| `/api/jira/sync` | GET | List JIRA issues from `JIRA_JQL` |
+| `/api/jira/issue` | GET | Load issue PRD — query: `?key=PROJ-123` |
 
 ## Security
 
-- LLM API key is server-only (`$env/static/private`)
-- PRD content is not persisted — processed in memory per request
+- LLM and JIRA credentials are server-only (never sent to the browser)
+- PRD content is not persisted on the server — processed in memory per request
+- History is stored only in the user's browser (`localStorage`); clearing browser data removes it
 
 ## Docs
 
