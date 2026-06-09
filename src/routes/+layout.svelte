@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import DashboardSidebar from '$lib/components/DashboardSidebar.svelte';
 
 	let { children } = $props();
 </script>
@@ -12,6 +13,9 @@
 	/>
 </svelte:head>
 
-<div class="min-h-screen">
-	{@render children()}
+<div class="flex min-h-screen flex-col lg:flex-row">
+	<DashboardSidebar />
+	<main class="min-h-0 flex-1 overflow-auto">
+		{@render children()}
+	</main>
 </div>

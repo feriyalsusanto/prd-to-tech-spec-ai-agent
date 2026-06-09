@@ -1,23 +1,40 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
+	import JiraPanel from './JiraPanel.svelte';
+	import type { JiraIssueContent } from '$lib/types';
 
 	const dispatch = createEventDispatcher<{
-		generate: { prdText: string; stackContext?: string };
+		generate: {
+			prdText: string;
+			stackContext?: string;
+			jiraKey?: string;
+			jiraSummary?: string;
+			source?: 'attachment' | 'description' | 'manual';
+		};
 		abort: void;
 	}>();
 
 	interface Props {
 		streaming?: boolean;
+		prdText?: string;
+		stackContext?: string;
 	}
 
-	let { streaming = false }: Props = $props();
+	let {
+		streaming = false,
+		prdText = $bindable(''),
+		stackContext = $bindable('')
+	}: Props = $props();
 
-	let prdText = $state('');
-	let stackContext = $state('');
 	let fileError = $state<string | null>(null);
 	let isDragging = $state(false);
 	let isParsingFile = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
+	let lastJiraMeta = $state<{
+		key: string;
+		summary: string;
+		source: 'attachment' | 'description';
+	} | null>(null);
 
 	const charCount = $derived(prdText.length);
 	const isTooShort = $derived(charCount > 0 && charCount < 100);
@@ -28,7 +45,10 @@
 		if (!canGenerate) return;
 		dispatch('generate', {
 			prdText: prdText.trim(),
-			stackContext: stackContext.trim() || undefined
+			stackContext: stackContext.trim() || undefined,
+			jiraKey: lastJiraMeta?.key,
+			jiraSummary: lastJiraMeta?.summary,
+			source: lastJiraMeta?.source ?? 'manual'
 		});
 	}
 
@@ -38,6 +58,7 @@
 
 	async function handleFile(file: File) {
 		fileError = null;
+		lastJiraMeta = null;
 		const name = file.name.toLowerCase();
 
 		if (name.endsWith('.pdf') || file.type === 'application/pdf') {
@@ -94,9 +115,21 @@
 	function onDragLeave() {
 		isDragging = false;
 	}
+
+	function handleJiraLoad(event: CustomEvent<{ prdText: string; meta: JiraIssueContent }>) {
+		prdText = event.detail.prdText;
+		fileError = null;
+		lastJiraMeta = {
+			key: event.detail.meta.key,
+			summary: event.detail.meta.summary,
+			source: event.detail.meta.source
+		};
+	}
 </script>
 
 <div class="flex h-full flex-col gap-4">
+	<JiraPanel {streaming} on:load={handleJiraLoad} />
+
 	<div>
 		<label for="prd-text" class="mb-2 block text-sm font-medium text-zinc-300">
 			Product Requirements Document
